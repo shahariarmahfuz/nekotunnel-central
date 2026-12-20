@@ -15,7 +15,10 @@ mod tests {
     use super::cli::sanitize_slug;
     use super::login::parse_activation_line;
     use super::template::write_slot_files;
-    use super::deploy::{extract_project_id, extract_tcp_proxy_from_json, find_project_id_in_list_json};
+    use super::deploy::{
+        build_railway_project_name, extract_project_id, extract_tcp_proxy_from_json,
+        find_project_id_in_list_json,
+    };
 
     #[test]
     fn slug_and_project_id_helpers() {
@@ -82,5 +85,22 @@ mod tests {
         assert!(start.contains("\"$TLS_OPT\" \"127.0.0.1:7000\""));
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn railway_project_name_respects_32_char_limit() {
+        let from_email = build_railway_project_name("guugstm140@mlaabs.tech", 1797749387, "a1b2");
+        assert!(from_email.len() <= 32, "got len {}: {from_email}", from_email.len());
+        assert!(!from_email.contains("--"), "unexpected double hyphen: {from_email}");
+        assert!(from_email.starts_with("neko-guugstm140"));
+
+        let long_label = "a-very-very-long-account-label-with-many-words@example.com";
+        let trimmed = build_railway_project_name(long_label, 1797749387, "deadbeef");
+        assert!(trimmed.len() <= 32, "got len {}: {trimmed}", trimmed.len());
+        assert!(trimmed.ends_with("-dead"));
+
+        let symbols = build_railway_project_name("___", 1797749387, "f00d");
+        assert!(symbols.len() <= 32);
+        assert!(symbols.starts_with("neko-acct-"));
     }
 }

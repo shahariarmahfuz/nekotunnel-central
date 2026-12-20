@@ -241,25 +241,55 @@ async fn ensure_and_collect_tcp_link(
     Ok((None, None, Some(tail_chars(trimmed, 500))))
 }
 
+const MAX_RAILWAY_PROJECT_NAME_LEN: usize = 32;
+
+pub(super) fn build_railway_project_name(label: &str, stamp: i64, nonce: &str) -> String {
+    let prefix = "neko-";
+    let clean_nonce: String = nonce
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(4)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let suffix = if clean_nonce.is_empty() {
+        format!("-{:x}", stamp.unsigned_abs())
+    } else {
+        format!("-{:x}-{clean_nonce}", stamp.unsigned_abs())
+    };
+    let fixed_len = prefix.len() + suffix.len();
+    if fixed_len >= MAX_RAILWAY_PROJECT_NAME_LEN {
+        return format!("neko-{:x}", stamp.unsigned_abs())
+            .chars()
+            .take(MAX_RAILWAY_PROJECT_NAME_LEN)
+            .collect();
+    }
+    let max_slug = MAX_RAILWAY_PROJECT_NAME_LEN - fixed_len;
+    let raw_slug = sanitize_slug(label);
+    let slug: String = raw_slug.chars().take(max_slug).collect();
+    let slug = slug.trim_matches('-');
+    let slug = if slug.is_empty() { "slot" } else { slug };
+    format!("{prefix}{slug}{suffix}")
+}
+
 pub async fn create_and_deploy_slot(
     pool: &PgPool,
     config: &Config,
     account: &RailwayAccountSecret,
 ) -> Result<String, String> {
     let auth = prepare_account_auth(config, account)?;
+    let slot_id = Uuid::new_v4();
     let stamp = Utc::now().timestamp();
-    let label_slug = sanitize_slug(&account.label);
-    let mut project_name = format!("nekotunnel-{label_slug}-{stamp}");
-    if project_name.len() > 120 {
-        project_name.truncate(120);
-    }
+    let project_name = build_railway_project_name(
+        &account.label,
+        stamp,
+        &slot_id.simple().to_string()[..4],
+    );
+    let slot_id = slot_id.to_string();
 
     let frp_token = random_frp_token();
     let frp_token_cipher = encrypt_secret(&config.encryption_key, &frp_token)?;
     let slot_dir = PathBuf::from(&config.slot_work_root).join(&project_name);
     write_slot_files(&slot_dir, &frp_token, &config.frp_version)?;
-
-    let slot_id = Uuid::new_v4().to_string();
     sqlx::query(
         r#"
         INSERT INTO slots (id, railway_account_id, project_name, service_name, frp_token_cipher, status, created_at, updated_at)
