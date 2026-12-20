@@ -17,3 +17,7 @@ services:
         value: "90"
       - key: CLEANUP_INTERVAL_SECONDS
         value: "30"
+      - key: RAPIDAPI_FB_HOST
+        value: "facebook-reel-and-video-downloader.p.rapidapi.com"
+      - key: RAPIDAPI_KEY
+        sync: false

@@ -14,8 +14,12 @@ export async function apiFetch<T = unknown>(
   });
 
   if (res.status === 401) {
-    if (typeof window !== "undefined" && window.location.pathname !== "/") {
-      window.location.href = "/";
+    if (
+      typeof window !== "undefined" &&
+      window.location.pathname.startsWith("/admin") &&
+      window.location.pathname !== "/admin/login"
+    ) {
+      window.location.href = "/admin/login";
     }
     throw new Error("Unauthorized");
   }
@@ -52,4 +56,8 @@ export function formatTime(iso: string | null | undefined): string {
     minute: "2-digit",
     second: "2-digit",
   });
+}
+
+export function formatCompactNumber(num: number): string {
+  return new Intl.NumberFormat(undefined, { notation: "compact" }).format(num);
 }

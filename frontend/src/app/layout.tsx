@@ -16,8 +16,9 @@ const fontMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NekoTunnel Central",
-  description: "Self-hosted Railway TCP Tunnel Control Plane",
+  title: "NekoTunnel Central — Services & Tunnel Platform",
+  description:
+    "Multi-service utility portal and self-hosted Railway TCP tunnel control plane",
 };
 
 export const viewport: Viewport = {

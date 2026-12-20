@@ -1,10 +1,34 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Cloud, KeyRound, RefreshCw, Server, Terminal } from "lucide-react";
-import { AdminShell } from "@/components/AdminShell";
+import {
+  Activity,
+  Blocks,
+  Cloud,
+  ExternalLink,
+  KeyRound,
+  RefreshCw,
+  Server,
+  Settings2,
+  Terminal,
+} from "lucide-react";
+import { AdminShell } from "@/components/layout/AdminShell";
 import { CopyButton } from "@/components/CopyButton";
-import { Button, Card, CardContent, CardHeader, EmptyState, Notice } from "@/components/ui/primitives";
+import { StatusBadge } from "@/components/StatusBadge";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  EmptyState,
+  Notice,
+} from "@/components/ui/primitives";
+import {
+  getServiceAdminManagePath,
+  getServiceIcon,
+  type AdminService,
+} from "@/config/services";
 import { apiFetch, formatTime } from "@/lib/api";
 
 type OverviewResponse = {
@@ -18,6 +42,12 @@ type OverviewResponse = {
     deploying_slots: number;
     failed_slots: number;
     active_sessions: number;
+  };
+  services?: AdminService[];
+  service_summary?: {
+    total: number;
+    enabled: number;
+    total_requests: number;
   };
   logs: {
     id: string;
@@ -63,7 +93,7 @@ export default function AdminOverviewPage() {
   return (
     <AdminShell
       title="Overview"
-      subtitle="Live tunnel pool capacity and control plane status"
+      subtitle="Unified control plane for platform services and tunnel capacity"
       actions={
         <Button variant="outline" size="sm" onClick={load}>
           <RefreshCw className="h-3.5 w-3.5" />
@@ -81,11 +111,23 @@ export default function AdminOverviewPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-900/50">
           <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-            <span>Total Slots</span>
-            <Server className="h-3.5 w-3.5" />
+            <span>Services Live</span>
+            <Blocks className="h-3.5 w-3.5" />
           </div>
           <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
-            {data ? data.counts.total_slots : "—"}
+            {data?.service_summary
+              ? `${data.service_summary.enabled}/${data.service_summary.total}`
+              : "—"}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-900/50">
+          <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+            <span>Service Hits</span>
+            <Activity className="h-3.5 w-3.5" />
+          </div>
+          <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+            {data?.service_summary ? data.service_summary.total_requests : "—"}
           </div>
         </div>
 
@@ -101,21 +143,11 @@ export default function AdminOverviewPage() {
 
         <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-900/50">
           <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-            <span>Busy Slots</span>
-            <span className="h-2 w-2 rounded-full bg-sky-500" />
-          </div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-sky-700 dark:text-sky-400">
-            {data ? data.counts.busy_slots : "—"}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-900/50">
-          <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-            <span>Active Tunnels</span>
-            <Activity className="h-3.5 w-3.5" />
+            <span>Total Slots</span>
+            <Server className="h-3.5 w-3.5" />
           </div>
           <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
-            {data ? data.counts.active_sessions : "—"}
+            {data ? data.counts.total_slots : "—"}
           </div>
         </div>
 
@@ -139,6 +171,72 @@ export default function AdminOverviewPage() {
           </div>
         </div>
       </div>
+
+      {/* Registered Services Quick Management */}
+      {data?.services && data.services.length > 0 && (
+        <Card className="mt-4">
+          <CardHeader
+            title="Platform Services"
+            description="Every service uses the same unified management interface"
+            action={
+              <Link
+                href="/admin/services"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              >
+                View All
+              </Link>
+            }
+          />
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            {data.services.map((svc) => {
+              const Icon = getServiceIcon(svc.slug);
+              return (
+                <div
+                  key={svc.slug}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/60"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                          {svc.name}
+                        </div>
+                        <div className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                          {svc.total_requests} requests · {svc.rate_limit_per_min}/min
+                        </div>
+                      </div>
+                    </div>
+                    <StatusBadge
+                      status={svc.enabled ? "enabled" : "maintenance"}
+                      label={svc.enabled ? "Enabled" : "Paused"}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={getServiceAdminManagePath(svc.slug)}
+                      className="inline-flex min-h-[32px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                    >
+                      <Settings2 className="h-3.5 w-3.5" />
+                      Manage
+                    </Link>
+                    <Link
+                      href={svc.public_path}
+                      target="_blank"
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Open
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Bento Grid: VM CLI + Runtime Health */}
       <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-12">
@@ -221,7 +319,7 @@ export default function AdminOverviewPage() {
           <EmptyState
             icon={<Activity className="h-4 w-4" />}
             title="No recent events"
-            description="Slot deployments, token creations, and tunnel connections will appear here."
+            description="Slot deployments, service updates, and tunnel connections will appear here."
           />
         ) : (
           <>
@@ -262,7 +360,10 @@ export default function AdminOverviewPage() {
                 </thead>
                 <tbody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                   {data.logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40">
+                    <tr
+                      key={log.id}
+                      className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40"
+                    >
                       <td className="whitespace-nowrap px-4 py-2.5 text-zinc-500 dark:text-zinc-400">
                         {formatTime(log.created_at)}
                       </td>

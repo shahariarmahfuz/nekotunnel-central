@@ -1,10 +1,5 @@
-mod config;
-mod db;
-mod models;
-mod routes;
-mod security;
-mod services;
-mod state;
+mod core;
+mod modules;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -15,10 +10,13 @@ use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{
-    config::Config,
-    db::{create_pool, init_schema},
-    services::sessions::cleanup_stale_sessions,
-    state::AppState,
+    core::{
+        config::Config,
+        db::{create_pool, init_schema},
+        rate_limit::RateLimiter,
+        state::AppState,
+    },
+    modules::tunnel::sessions::cleanup_stale_sessions,
 };
 
 #[tokio::main]
@@ -67,20 +65,31 @@ async fn main() {
         }
     });
 
+    let http = reqwest::Client::builder()
+        .user_agent("NekoTunnel-Central/0.3")
+        .connect_timeout(Duration::from_secs(10))
+        .build()
+        .unwrap_or_else(|err| {
+            tracing::error!("Failed to initialize HTTP client: {err}");
+            std::process::exit(1);
+        });
+
     let bind_addr = config.backend_addr.clone();
     let state = AppState {
         pool,
         config,
         login_jobs: Arc::new(RwLock::new(HashMap::new())),
+        http,
+        rate_limiter: RateLimiter::new(),
     };
-    let app = routes::build_router(state).layer(TraceLayer::new_for_http());
+    let app = modules::build_router(state).layer(TraceLayer::new_for_http());
 
     let listener = TcpListener::bind(&bind_addr).await.unwrap_or_else(|err| {
         tracing::error!("Failed to bind {bind_addr}: {err}");
         std::process::exit(1);
     });
 
-    tracing::info!("NekoTunnel Rust backend listening internally on http://{bind_addr}");
+    tracing::info!("NekoTunnel Central backend listening internally on http://{bind_addr}");
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

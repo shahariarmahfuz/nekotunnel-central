@@ -17,6 +17,8 @@ export async function proxyToBackend(
     "content-type",
     "cookie",
     "x-admin-token",
+    "x-forwarded-for",
+    "x-real-ip",
     "user-agent",
   ];
 
@@ -46,13 +48,17 @@ export async function proxyToBackend(
     });
 
     const resHeaders = new Headers();
-    const contentType = backendRes.headers.get("content-type");
-    if (contentType) {
-      resHeaders.set("content-type", contentType);
-    }
-    const cacheControl = backendRes.headers.get("cache-control");
-    if (cacheControl) {
-      resHeaders.set("cache-control", cacheControl);
+    const passThroughHeaders = [
+      "content-type",
+      "content-disposition",
+      "content-length",
+      "cache-control",
+    ];
+    for (const name of passThroughHeaders) {
+      const value = backendRes.headers.get(name);
+      if (value) {
+        resHeaders.set(name, value);
+      }
     }
 
     const setCookies =
@@ -70,8 +76,8 @@ export async function proxyToBackend(
       }
     }
 
-    const payload = await backendRes.arrayBuffer();
-    return new NextResponse(payload, {
+    // Stream backend responses directly instead of buffering full payloads in RAM
+    return new NextResponse(backendRes.body, {
       status: backendRes.status,
       headers: resHeaders,
     });

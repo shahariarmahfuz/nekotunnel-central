@@ -1,7 +1,7 @@
 "use client";
 
-import { AdminShell } from "@/components/AdminShell";
-import { DocsGuide } from "@/components/DocsGuide";
+import { AdminShell } from "@/components/layout/AdminShell";
+import { DocsGuide } from "@/features/tunnel/DocsGuide";
 
 export default function AdminDocsPage() {
   return (
