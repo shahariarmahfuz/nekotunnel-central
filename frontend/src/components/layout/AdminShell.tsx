@@ -486,41 +486,65 @@ export function AdminShell({
       </AnimatedSidebar>
 
       <AnimatedSidebarInset className="bg-background">
-        {/* Clean Top Header with Animated Sidebar Trigger */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <AnimatedSidebarTrigger className="border border-border bg-card text-muted-foreground shadow-2xs transition-colors hover:bg-muted hover:text-foreground">
-              <PanelLeft aria-hidden="true" className="size-4" />
+        {/* Minimal Translucent Top Bar (borderless icon controls) */}
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-background/75 px-4 backdrop-blur-xl sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <AnimatedSidebarTrigger className="border-0 bg-transparent text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground">
+              <PanelLeft aria-hidden="true" className="size-[18px]" />
             </AnimatedSidebarTrigger>
-            <div className="h-4 w-px bg-border" />
-            <p className="truncate text-sm font-semibold tracking-tight text-foreground">
-              {title}
-            </p>
+
+            {/* Mobile: clean brand identity (avoids repeating page h1 below) */}
+            <Link
+              href="/admin"
+              className="flex min-w-0 items-center gap-2 sm:hidden"
+            >
+              <span className="relative flex size-2 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+              </span>
+              <span className="truncate text-sm font-semibold tracking-tight text-foreground">
+                NekoTunnel
+              </span>
+            </Link>
+
+            {/* Desktop: crisp breadcrumb */}
+            <div className="hidden min-w-0 items-center gap-2 text-xs sm:flex">
+              <Link
+                href="/admin"
+                className="font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                NekoTunnel
+              </Link>
+              <span className="text-muted-foreground/40">/</span>
+              <span className="truncate font-semibold text-foreground">
+                {title}
+              </span>
+            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="hidden font-mono text-[10px] text-muted-foreground lg:inline">
+          <div className="flex shrink-0 items-center gap-3">
+            <kbd className="hidden rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground lg:inline-block">
               ⌘B
-            </span>
+            </kbd>
             <ThemeToggle compact />
           </div>
         </header>
 
         {/* Main Page Content */}
         <div className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-10 sm:px-6 lg:px-8 lg:py-7">
-          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                 {title}
               </h1>
               {subtitle && (
-                <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
                   {subtitle}
                 </p>
               )}
             </div>
             {actions && (
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-0.5">
                 {actions}
               </div>
             )}

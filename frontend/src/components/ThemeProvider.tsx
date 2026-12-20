@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 
 type Theme = "dark" | "light";
 
@@ -14,6 +14,8 @@ const ThemeContext = createContext<{
 });
 
 const STORAGE_KEY = "nekotunnel-theme";
+
+const RAY_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>("dark");
@@ -45,32 +47,108 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function ThemeToggle({
-  compact = false,
+  compact = true,
   className = "",
 }: {
   compact?: boolean;
   className?: string;
 }) {
   const { theme, toggleTheme } = useContext(ThemeContext);
+  const maskId = useId();
+  const reduce = useReducedMotion() ?? false;
+  const isDark = theme === "dark";
+
+  const spring = reduce
+    ? { duration: 0 }
+    : ({ type: "spring", stiffness: 280, damping: 20, mass: 0.7 } as const);
 
   return (
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label="Toggle color theme"
-      title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 ${className}`}
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+      className={`group inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-transparent p-0 text-sm font-medium outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-90 ${
+        isDark ? "text-amber-400" : "text-zinc-700"
+      } ${className}`}
     >
-      {theme === "dark" ? (
-        <>
-          <Sun className="h-3.5 w-3.5 text-amber-400" />
-          {!compact && <span>Light</span>}
-        </>
-      ) : (
-        <>
-          <Moon className="h-3.5 w-3.5 text-zinc-600" />
-          {!compact && <span>Dark</span>}
-        </>
+      <motion.svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        initial={false}
+        animate={{ rotate: isDark ? 0 : -10 }}
+        transition={spring}
+        className="overflow-visible"
+      >
+        <defs>
+          <mask id={maskId}>
+            <rect x="0" y="0" width="24" height="24" fill="white" />
+            <motion.circle
+              initial={false}
+              animate={{
+                cx: isDark ? 26 : 16.5,
+                cy: isDark ? 0 : 8,
+                r: isDark ? 5 : 6.8,
+              }}
+              transition={spring}
+              fill="black"
+              stroke="none"
+            />
+          </mask>
+        </defs>
+
+        {/* Sun core / Moon crescent */}
+        <motion.circle
+          cx="12"
+          cy="12"
+          initial={false}
+          animate={{ r: isDark ? 4.8 : 8.2 }}
+          transition={spring}
+          fill="currentColor"
+          stroke="none"
+          mask={`url(#${maskId})`}
+        />
+
+        {/* 8 Sun rays contracting/fading smoothly into the moon */}
+        {RAY_ANGLES.map((angle, idx) => (
+          <motion.line
+            key={angle}
+            x1="12"
+            y1="2.2"
+            x2="12"
+            y2="4.4"
+            transform={`rotate(${angle} 12 12)`}
+            initial={false}
+            animate={{
+              opacity: isDark ? 1 : 0,
+              scaleY: isDark ? 1 : 0.2,
+            }}
+            transition={
+              reduce
+                ? { duration: 0 }
+                : {
+                    type: "spring",
+                    stiffness: 340,
+                    damping: 22,
+                    delay: isDark ? idx * 0.018 : 0,
+                  }
+            }
+            style={{ transformOrigin: "12px 12px" }}
+          />
+        ))}
+      </motion.svg>
+
+      {!compact && (
+        <span className="text-xs font-medium text-muted-foreground group-hover:text-foreground">
+          {isDark ? "Light" : "Dark"}
+        </span>
       )}
     </button>
   );
