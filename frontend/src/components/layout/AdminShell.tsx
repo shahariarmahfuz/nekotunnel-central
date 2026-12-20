@@ -14,20 +14,19 @@ import {
   FileText,
   KeyRound,
   LayoutDashboard,
-  LogOut,
+  NotebookPen,
   PanelLeft,
   Radio,
   Server,
-  Settings,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeProvider";
+import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import {
   AnimatedSidebar,
   AnimatedSidebarClose,
   AnimatedSidebarContent,
-  AnimatedSidebarFooter,
   AnimatedSidebarGroup,
   AnimatedSidebarGroupContent,
   AnimatedSidebarGroupLabel,
@@ -154,14 +153,28 @@ const SERVICE_GROUPS: ServiceGroup[] = [
       },
     ],
   },
-];
-
-const SYSTEM_LINKS: SubNavItem[] = [
   {
-    href: "/admin/settings",
-    label: "Admin Settings",
-    icon: Settings,
-    matchPrefix: true,
+    id: "live-board",
+    label: "Live Board",
+    icon: NotebookPen,
+    items: [
+      {
+        href: "/admin/services/live-board#settings",
+        label: "Settings & Limits",
+        icon: SlidersHorizontal,
+      },
+      {
+        href: "/admin/services/live-board#logs",
+        label: "Saved Activity",
+        icon: FileText,
+      },
+      {
+        href: "/tools/live-board",
+        label: "Open Live Board",
+        icon: ExternalLink,
+        external: true,
+      },
+    ],
   },
 ];
 
@@ -225,7 +238,6 @@ export function AdminShell({
     return findActiveGroupId(pathname) ?? "tunnel";
   });
 
-  // Restore desktop sidebar expanded/collapsed rail preference
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(SIDEBAR_OPEN_KEY);
@@ -291,14 +303,6 @@ export function AdminShell({
     router.push(href);
   };
 
-  const handleLogout = async () => {
-    await fetch("/api/admin/logout", {
-      method: "POST",
-      credentials: "same-origin",
-    });
-    router.replace("/admin/login");
-  };
-
   if (!checkedAuth) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -323,7 +327,7 @@ export function AdminShell({
         collapsible="icon"
         variant="sidebar"
       >
-        <AnimatedSidebarHeader className="border-b border-border p-3">
+        <AnimatedSidebarHeader className="border-b border-border/70 p-3">
           <div className="flex min-h-9 items-center gap-2.5 overflow-hidden px-1.5">
             <Link
               href="/admin"
@@ -346,7 +350,7 @@ export function AdminShell({
         </AnimatedSidebarHeader>
 
         <AnimatedSidebarContent>
-          {/* Primary Platform links */}
+          {/* Minimal Primary Links */}
           <AnimatedSidebarGroup>
             <AnimatedSidebarGroupLabel>Platform</AnimatedSidebarGroupLabel>
             <AnimatedSidebarGroupContent>
@@ -370,7 +374,7 @@ export function AdminShell({
             </AnimatedSidebarGroupContent>
           </AnimatedSidebarGroup>
 
-          {/* Collapsible Services with animated sub-buttons */}
+          {/* Collapsible Services with sub-buttons */}
           <AnimatedSidebarGroup>
             <AnimatedSidebarGroupLabel>Services</AnimatedSidebarGroupLabel>
             <AnimatedSidebarGroupContent>
@@ -423,77 +427,20 @@ export function AdminShell({
               </AnimatedSidebarMenu>
             </AnimatedSidebarGroupContent>
           </AnimatedSidebarGroup>
-
-          {/* System links */}
-          <AnimatedSidebarGroup>
-            <AnimatedSidebarGroupLabel>System</AnimatedSidebarGroupLabel>
-            <AnimatedSidebarGroupContent>
-              <AnimatedSidebarMenu>
-                {SYSTEM_LINKS.map((item) => {
-                  const Icon = item.icon;
-                  const active = isItemActive(pathname, currentHash, item);
-                  return (
-                    <AnimatedSidebarMenuItem key={item.href}>
-                      <AnimatedSidebarMenuButton
-                        isActive={active}
-                        icon={<Icon className="size-4" />}
-                        onSelect={() => navigateInternal(item.href)}
-                      >
-                        {item.label}
-                      </AnimatedSidebarMenuButton>
-                    </AnimatedSidebarMenuItem>
-                  );
-                })}
-              </AnimatedSidebarMenu>
-            </AnimatedSidebarGroupContent>
-          </AnimatedSidebarGroup>
         </AnimatedSidebarContent>
-
-        <AnimatedSidebarFooter>
-          <AnimatedSidebarMenu>
-            <AnimatedSidebarMenuItem>
-              <AnimatedSidebarMenuButton
-                icon={<ExternalLink className="size-4" />}
-                href="/"
-                target="_blank"
-              >
-                Public Portal
-              </AnimatedSidebarMenuButton>
-            </AnimatedSidebarMenuItem>
-          </AnimatedSidebarMenu>
-
-          <div className="flex items-center justify-between px-2.5 py-1 group-data-[state=collapsed]/sidebar:justify-center group-data-[state=collapsed]/sidebar:px-0">
-            <span className="text-xs text-muted-foreground group-data-[state=collapsed]/sidebar:hidden">
-              Appearance
-            </span>
-            <ThemeToggle compact />
-          </div>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Sign out"
-            className="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-300 group-data-[state=collapsed]/sidebar:justify-center group-data-[state=collapsed]/sidebar:px-0"
-          >
-            <LogOut className="size-4 shrink-0" />
-            <span className="truncate group-data-[state=collapsed]/sidebar:hidden">
-              Sign out
-            </span>
-          </button>
-        </AnimatedSidebarFooter>
 
         <AnimatedSidebarRail />
       </AnimatedSidebar>
 
       <AnimatedSidebarInset className="bg-background">
-        {/* Minimal Translucent Top Bar (borderless icon controls) */}
+        {/* Minimal Frosted Top Bar with Profile Dropdown on the far right */}
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-background/75 px-4 backdrop-blur-xl sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <AnimatedSidebarTrigger className="border-0 bg-transparent text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground">
               <PanelLeft aria-hidden="true" className="size-[18px]" />
             </AnimatedSidebarTrigger>
 
-            {/* Mobile: clean brand identity (avoids repeating page h1 below) */}
+            {/* Mobile brand identity */}
             <Link
               href="/admin"
               className="flex min-w-0 items-center gap-2 sm:hidden"
@@ -507,7 +454,7 @@ export function AdminShell({
               </span>
             </Link>
 
-            {/* Desktop: crisp breadcrumb */}
+            {/* Desktop breadcrumb */}
             <div className="hidden min-w-0 items-center gap-2 text-xs sm:flex">
               <Link
                 href="/admin"
@@ -522,11 +469,12 @@ export function AdminShell({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2">
             <kbd className="hidden rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground lg:inline-block">
               ⌘B
             </kbd>
             <ThemeToggle compact />
+            <ProfileMenu mode="admin" />
           </div>
         </header>
 

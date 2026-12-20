@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Clapperboard, Download, Radio, Wrench } from "lucide-react";
+import { Clapperboard, Download, NotebookPen, Radio, Wrench } from "lucide-react";
 
 export type PublicService = {
   slug: string;
@@ -53,6 +53,8 @@ export function getServiceIcon(slug: string): LucideIcon {
       return Download;
     case "ig-downloader":
       return Clapperboard;
+    case "live-board":
+      return NotebookPen;
     case "tunnel":
       return Radio;
     default:
@@ -83,6 +85,17 @@ export const FALLBACK_PUBLIC_SERVICES: PublicService[] = [
       "Download public Instagram reels, videos, and posts directly in HD.",
     category: "media",
     public_path: "/tools/ig-downloader",
+    enabled: true,
+    maintenance_message: null,
+    configured: true,
+  },
+  {
+    slug: "live-board",
+    name: "Live Shared Board",
+    description:
+      "Real-time collaborative board — connect, write live together, and save notes for later.",
+    category: "collaboration",
+    public_path: "/tools/live-board",
     enabled: true,
     maintenance_message: null,
     configured: true,

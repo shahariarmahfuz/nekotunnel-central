@@ -20,6 +20,7 @@ export async function proxyToBackend(
     "x-forwarded-for",
     "x-real-ip",
     "user-agent",
+    "last-event-id",
   ];
 
   for (const name of forwardHeaderNames) {
@@ -45,6 +46,8 @@ export async function proxyToBackend(
       body: body && body.byteLength > 0 ? body : undefined,
       redirect: "manual",
       cache: "no-store",
+      // Forward abort signal so closing an SSE tab immediately disconnects the Rust stream
+      signal: request.signal,
     });
 
     const resHeaders = new Headers();
@@ -53,12 +56,20 @@ export async function proxyToBackend(
       "content-disposition",
       "content-length",
       "cache-control",
+      "x-accel-buffering",
     ];
     for (const name of passThroughHeaders) {
       const value = backendRes.headers.get(name);
       if (value) {
         resHeaders.set(name, value);
       }
+    }
+
+    const contentType = backendRes.headers.get("content-type") || "";
+    if (contentType.includes("text/event-stream")) {
+      resHeaders.set("cache-control", "no-cache, no-transform");
+      resHeaders.set("x-accel-buffering", "no");
+      resHeaders.set("connection", "keep-alive");
     }
 
     const setCookies =

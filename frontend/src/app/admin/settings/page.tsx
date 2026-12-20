@@ -108,7 +108,8 @@ export default function AdminSettingsPage() {
 
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Rotate Token Form */}
-        <Card className="lg:col-span-7">
+        <Card className="scroll-mt-20 lg:col-span-7">
+          <div id="change-token" className="scroll-mt-20" />
           <CardHeader
             title={
               <span className="flex items-center gap-2">

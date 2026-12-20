@@ -224,6 +224,40 @@ pub async fn init_schema(pool: &PgPool) -> Result<(), String> {
         )
         ON CONFLICT (slug) DO NOTHING
         "#,
+        r#"
+        INSERT INTO platform_services (slug, name, description, category, public_path, admin_path, enabled, rate_limit_per_min)
+        VALUES (
+            'live-board',
+            'Live Shared Board',
+            'Real-time collaborative board — connect, write live together, and save notes for later.',
+            'collaboration',
+            '/tools/live-board',
+            '/admin/services/live-board',
+            TRUE,
+            60
+        )
+        ON CONFLICT (slug) DO NOTHING
+        "#,
+        r#"
+        CREATE TABLE IF NOT EXISTS live_boards (
+            room VARCHAR(64) PRIMARY KEY,
+            content TEXT NOT NULL DEFAULT '',
+            revision BIGINT NOT NULL DEFAULT 0,
+            last_author VARCHAR(80) NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        "#,
+        r#"
+        CREATE TABLE IF NOT EXISTS live_board_notes (
+            id VARCHAR(36) PRIMARY KEY,
+            room VARCHAR(64) NOT NULL DEFAULT 'main',
+            title VARCHAR(160) NOT NULL,
+            content TEXT NOT NULL,
+            saved_by VARCHAR(80) NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        "#,
+        "CREATE INDEX IF NOT EXISTS ix_live_board_notes_room_created ON live_board_notes (room, created_at DESC)",
     ];
 
     let mut res = Ok(());

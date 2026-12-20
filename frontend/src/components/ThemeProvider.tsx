@@ -60,7 +60,7 @@ export function ThemeToggle({
 
   const spring = reduce
     ? { duration: 0 }
-    : ({ type: "spring", stiffness: 280, damping: 20, mass: 0.7 } as const);
+    : ({ type: "spring", stiffness: 260, damping: 20, mass: 0.7 } as const);
 
   return (
     <button
@@ -68,9 +68,8 @@ export function ThemeToggle({
       onClick={toggleTheme}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      className={`group inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-transparent p-0 text-sm font-medium outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-90 ${
-        isDark ? "text-amber-400" : "text-zinc-700"
-      } ${className}`}
+      className={`group inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-transparent p-0 text-sm font-medium outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-90 ${className}`}
+      style={{ color: isDark ? "#fbbf24" : "#3f3f46" }}
     >
       <motion.svg
         width="20"
@@ -83,7 +82,7 @@ export function ThemeToggle({
         strokeLinejoin="round"
         aria-hidden="true"
         initial={false}
-        animate={{ rotate: isDark ? 0 : -10 }}
+        animate={{ rotate: isDark ? 0 : -12 }}
         transition={spring}
         className="overflow-visible"
       >
@@ -94,8 +93,8 @@ export function ThemeToggle({
               initial={false}
               animate={{
                 cx: isDark ? 26 : 16.5,
-                cy: isDark ? 0 : 8,
-                r: isDark ? 5 : 6.8,
+                cy: isDark ? -2 : 8,
+                r: isDark ? 4.5 : 6.8,
               }}
               transition={spring}
               fill="black"
@@ -116,32 +115,30 @@ export function ThemeToggle({
           mask={`url(#${maskId})`}
         />
 
-        {/* 8 Sun rays contracting/fading smoothly into the moon */}
+        {/* Static rotated <g> wrappers prevent motion CSS transforms from clobbering SVG rotate() */}
         {RAY_ANGLES.map((angle, idx) => (
-          <motion.line
-            key={angle}
-            x1="12"
-            y1="2.2"
-            x2="12"
-            y2="4.4"
-            transform={`rotate(${angle} 12 12)`}
-            initial={false}
-            animate={{
-              opacity: isDark ? 1 : 0,
-              scaleY: isDark ? 1 : 0.2,
-            }}
-            transition={
-              reduce
-                ? { duration: 0 }
-                : {
-                    type: "spring",
-                    stiffness: 340,
-                    damping: 22,
-                    delay: isDark ? idx * 0.018 : 0,
-                  }
-            }
-            style={{ transformOrigin: "12px 12px" }}
-          />
+          <g key={angle} transform={`rotate(${angle} 12 12)`}>
+            <motion.line
+              x1="12"
+              x2="12"
+              initial={false}
+              animate={{
+                y1: isDark ? 2.1 : 5.4,
+                y2: isDark ? 4.5 : 5.4,
+                opacity: isDark ? 1 : 0,
+              }}
+              transition={
+                reduce
+                  ? { duration: 0 }
+                  : {
+                      type: "spring",
+                      stiffness: 320,
+                      damping: 22,
+                      delay: isDark ? idx * 0.015 : 0,
+                    }
+              }
+            />
+          </g>
         ))}
       </motion.svg>
 

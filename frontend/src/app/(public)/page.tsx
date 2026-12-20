@@ -53,8 +53,15 @@ export default function PublicPortalPage() {
 
         <div className="mt-5 flex flex-wrap items-center gap-2.5">
           <Link
-            href="/tools/fb-downloader"
+            href="/tools/live-board"
             className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-2xs transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+          >
+            <span>Open Live Board</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/tools/fb-downloader"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             <span>Facebook Downloader</span>
             <ArrowRight className="h-4 w-4" />

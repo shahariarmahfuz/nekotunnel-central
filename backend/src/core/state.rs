@@ -4,7 +4,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-use crate::core::{config::Config, rate_limit::RateLimiter};
+use crate::{
+    core::{config::Config, rate_limit::RateLimiter},
+    modules::services::live_board::hub::LiveBoardHub,
+};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct RailwayLoginJob {
@@ -26,4 +29,5 @@ pub struct AppState {
     pub login_jobs: Arc<RwLock<HashMap<String, RailwayLoginJob>>>,
     pub http: reqwest::Client,
     pub rate_limiter: RateLimiter,
+    pub live_board_hub: LiveBoardHub,
 }

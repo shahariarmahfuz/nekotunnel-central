@@ -324,7 +324,7 @@ async fn list_public_services(State(state): State<AppState>) -> impl IntoRespons
                api_key_cipher, total_requests, success_requests, failed_requests,
                last_request_at, created_at, updated_at
         FROM platform_services
-        ORDER BY CASE WHEN slug = 'fb-downloader' THEN 0 WHEN slug = 'ig-downloader' THEN 1 WHEN slug = 'tunnel' THEN 2 ELSE 3 END, name ASC
+        ORDER BY CASE WHEN slug = 'fb-downloader' THEN 0 WHEN slug = 'ig-downloader' THEN 1 WHEN slug = 'live-board' THEN 2 WHEN slug = 'tunnel' THEN 3 ELSE 4 END, name ASC
         "#,
     )
     .fetch_all(&state.pool)

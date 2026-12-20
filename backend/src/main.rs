@@ -95,6 +95,7 @@ async fn main() {
         login_jobs: Arc::new(RwLock::new(HashMap::new())),
         http,
         rate_limiter: RateLimiter::new(),
+        live_board_hub: crate::modules::services::live_board::hub::LiveBoardHub::new(),
     };
     let app = modules::build_router(state).layer(TraceLayer::new_for_http());
 
