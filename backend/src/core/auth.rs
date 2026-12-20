@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use sqlx::PgPool;
 
 use crate::core::{
-    security::{ct_eq, token_hash, verify_admin_session},
+    security::{hash_admin_token, verify_admin_session, verify_admin_token_hash},
     state::AppState,
 };
 
@@ -20,17 +20,30 @@ pub async fn get_stored_admin_token_hash(pool: &PgPool) -> Result<Option<String>
         .await
 }
 
-/// Seeds `admin_token_hash` in PostgreSQL once if not already present and
+async fn hash_admin_token_async(raw: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || hash_admin_token(&raw))
+        .await
+        .map_err(|e| format!("Argon2id task failed: {e}"))?
+}
+
+/// Seeds `admin_token_hash` (Argon2id) in PostgreSQL once if not already present and
 /// `ADMIN_TOKEN` bootstrap env var is provided.
 pub async fn bootstrap_admin_token_if_missing(
     pool: &PgPool,
-    app_secret: &str,
     bootstrap_token: Option<&str>,
 ) -> Result<bool, String> {
     let Some(raw) = bootstrap_token.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(false);
     };
-    let hashed = token_hash(app_secret, raw);
+    if get_stored_admin_token_hash(pool)
+        .await
+        .map_err(|e| format!("Failed to check existing admin token in database: {e}"))?
+        .is_some()
+    {
+        return Ok(false);
+    }
+
+    let hashed = hash_admin_token_async(raw.to_string()).await?;
     let result = sqlx::query(
         r#"
         INSERT INTO app_settings (key, value, is_secret, updated_at)
@@ -58,17 +71,45 @@ pub async fn verify_admin_token_db(
     let Ok(Some(stored_hash)) = get_stored_admin_token_hash(pool).await else {
         return false;
     };
-    let candidate_hash = token_hash(app_secret, raw);
-    ct_eq(&stored_hash, &candidate_hash)
+
+    let secret_owned = app_secret.to_string();
+    let stored_owned = stored_hash.clone();
+    let candidate_owned = raw.to_string();
+
+    let Ok((valid, needs_upgrade)) = tokio::task::spawn_blocking(move || {
+        verify_admin_token_hash(&secret_owned, &stored_owned, &candidate_owned)
+    })
+    .await
+    else {
+        return false;
+    };
+
+    // Transparently upgrade any legacy SHA-256 admin token hash to Argon2id on login
+    if valid && needs_upgrade {
+        if let Ok(new_hash) = hash_admin_token_async(raw.to_string()).await {
+            let _ = sqlx::query(
+                r#"
+                UPDATE app_settings
+                SET value = $2, is_secret = TRUE, updated_at = NOW()
+                WHERE key = $1
+                "#,
+            )
+            .bind(ADMIN_TOKEN_SETTING_KEY)
+            .bind(&new_hash)
+            .execute(pool)
+            .await;
+        }
+    }
+
+    valid
 }
 
-/// Atomically sets the initial admin token only if none exists yet.
+/// Atomically sets the initial Argon2id admin token only if none exists yet.
 pub async fn set_initial_admin_token_db(
     pool: &PgPool,
-    app_secret: &str,
     new_token: &str,
-) -> Result<bool, sqlx::Error> {
-    let hashed = token_hash(app_secret, new_token.trim());
+) -> Result<bool, String> {
+    let hashed = hash_admin_token_async(new_token.trim().to_string()).await?;
     let res = sqlx::query(
         r#"
         INSERT INTO app_settings (key, value, is_secret, updated_at)
@@ -79,16 +120,13 @@ pub async fn set_initial_admin_token_db(
     .bind(ADMIN_TOKEN_SETTING_KEY)
     .bind(&hashed)
     .execute(pool)
-    .await?;
+    .await
+    .map_err(|e| e.to_string())?;
     Ok(res.rows_affected() > 0)
 }
 
-pub async fn update_admin_token_db(
-    pool: &PgPool,
-    app_secret: &str,
-    new_token: &str,
-) -> Result<(), sqlx::Error> {
-    let hashed = token_hash(app_secret, new_token.trim());
+pub async fn update_admin_token_db(pool: &PgPool, new_token: &str) -> Result<(), String> {
+    let hashed = hash_admin_token_async(new_token.trim().to_string()).await?;
     sqlx::query(
         r#"
         INSERT INTO app_settings (key, value, is_secret, updated_at)
@@ -102,7 +140,8 @@ pub async fn update_admin_token_db(
     .bind(ADMIN_TOKEN_SETTING_KEY)
     .bind(&hashed)
     .execute(pool)
-    .await?;
+    .await
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 

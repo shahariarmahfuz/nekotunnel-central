@@ -52,7 +52,6 @@ async fn main() {
 
     match crate::core::auth::bootstrap_admin_token_if_missing(
         &pool,
-        &config.app_secret,
         config.admin_token.as_deref(),
     )
     .await

@@ -17,7 +17,7 @@ use crate::{
             set_initial_admin_token_db, update_admin_token_db, verify_admin_token_db,
             ADMIN_TOKEN_SETTING_KEY, SESSION_COOKIE_NAME,
         },
-        security::sign_admin_session,
+        security::{admin_hash_algorithm, sign_admin_session},
         state::AppState,
     },
     modules::{
@@ -98,7 +98,7 @@ async fn admin_setup(
             .into_response();
     }
 
-    match set_initial_admin_token_db(&state.pool, &state.config.app_secret, token).await {
+    match set_initial_admin_token_db(&state.pool, token).await {
         Ok(true) => {
             let _ = record_audit(
                 &state.pool,
@@ -220,8 +220,8 @@ async fn admin_auth_info(State(state): State<AppState>, headers: HeaderMap) -> i
         return err.into_response();
     }
 
-    let updated_at = sqlx::query_scalar::<_, DateTime<Utc>>(
-        "SELECT updated_at FROM app_settings WHERE key = $1",
+    let row = sqlx::query_as::<_, (String, DateTime<Utc>)>(
+        "SELECT value, updated_at FROM app_settings WHERE key = $1",
     )
     .bind(ADMIN_TOKEN_SETTING_KEY)
     .fetch_optional(&state.pool)
@@ -229,12 +229,18 @@ async fn admin_auth_info(State(state): State<AppState>, headers: HeaderMap) -> i
     .ok()
     .flatten();
 
+    let (algorithm, updated_at) = match row {
+        Some((hash, ts)) => (admin_hash_algorithm(&hash), Some(ts)),
+        None => ("none", None),
+    };
+
     (
         StatusCode::OK,
         Json(json!({
             "storage": "postgresql",
             "table": "app_settings",
             "key": ADMIN_TOKEN_SETTING_KEY,
+            "algorithm": algorithm,
             "updated_at": updated_at,
         })),
     )
@@ -273,10 +279,10 @@ async fn change_admin_token(
             .into_response();
     }
 
-    if let Err(err) = update_admin_token_db(&state.pool, &state.config.app_secret, new_token).await {
+    if let Err(err) = update_admin_token_db(&state.pool, new_token).await {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "detail": err.to_string() })),
+            Json(json!({ "detail": err })),
         )
             .into_response();
     }
@@ -285,7 +291,7 @@ async fn change_admin_token(
         &state.pool,
         "admin",
         "admin.token_rotated",
-        Some("Updated admin_token_hash in PostgreSQL app_settings"),
+        Some("Updated Argon2id admin_token_hash in PostgreSQL app_settings"),
     )
     .await;
 

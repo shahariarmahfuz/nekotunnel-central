@@ -20,6 +20,7 @@ type AuthInfo = {
   storage: string;
   table: string;
   key: string;
+  algorithm: string;
   updated_at: string | null;
 };
 
@@ -186,6 +187,16 @@ export default function AdminSettingsPage() {
               </div>
             </div>
             <div className="rounded-xl border border-zinc-200/80 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div className="text-zinc-500 dark:text-zinc-400">Hash Algorithm</div>
+              <div className="mt-1 font-mono font-medium text-zinc-900 dark:text-zinc-100">
+                {info?.algorithm === "argon2id"
+                  ? "Argon2id (19 MiB, t=2, p=1)"
+                  : info?.algorithm === "sha256-legacy"
+                  ? "SHA-256 (auto-upgrades to Argon2id on login)"
+                  : info?.algorithm || "Argon2id"}
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200/80 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
               <div className="text-zinc-500 dark:text-zinc-400">Last Updated</div>
               <div className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">
                 {formatTime(info?.updated_at)}
@@ -194,8 +205,9 @@ export default function AdminSettingsPage() {
             <div className="flex items-start gap-2 rounded-xl border border-zinc-200/80 bg-zinc-50 p-3 text-[11px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>
-                The plaintext token is never saved. It is hashed with SHA-256 +{" "}
-                <code className="font-mono">APP_SECRET</code> before storing in PostgreSQL.
+                The plaintext token is never saved. It is hashed with memory-hard{" "}
+                <code className="font-mono">Argon2id</code> and a random per-hash salt
+                before storing in PostgreSQL.
               </span>
             </div>
 

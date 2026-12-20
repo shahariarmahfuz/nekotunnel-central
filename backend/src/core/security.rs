@@ -2,6 +2,10 @@ use aes_gcm::{
     aead::{Aead, KeyInit},
     Aes256Gcm, Nonce,
 };
+use argon2::{
+    password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    Algorithm, Argon2, Params, Version,
+};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use chrono::Utc;
 use hmac::{Hmac, Mac};
@@ -89,6 +93,48 @@ pub fn ct_eq(a: &str, b: &str) -> bool {
     a.as_bytes().ct_eq(b.as_bytes()).into()
 }
 
+/// Hashes an admin token using Argon2id (OWASP baseline: 19 MiB RAM, 2 iterations, 1 lane)
+/// with a cryptographically random per-hash salt in PHC format.
+pub fn hash_admin_token(token: &str) -> Result<String, String> {
+    let salt = SaltString::generate(&mut OsRng);
+    let params = Params::new(19 * 1024, 2, 1, None)
+        .map_err(|e| format!("Invalid Argon2id parameters: {e}"))?;
+    let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
+    argon2
+        .hash_password(token.as_bytes(), &salt)
+        .map(|h| h.to_string())
+        .map_err(|e| format!("Argon2id hashing failed: {e}"))
+}
+
+/// Verifies a candidate admin token against the stored hash.
+/// Returns `(is_valid, needs_upgrade)` where `needs_upgrade` is true when a legacy
+/// SHA-256 hex hash matched and should be upgraded to Argon2id.
+pub fn verify_admin_token_hash(app_secret: &str, stored: &str, candidate: &str) -> (bool, bool) {
+    if stored.starts_with("$argon2") {
+        let Ok(parsed) = PasswordHash::new(stored) else {
+            return (false, false);
+        };
+        let valid = Argon2::default()
+            .verify_password(candidate.as_bytes(), &parsed)
+            .is_ok();
+        (valid, false)
+    } else {
+        let expected_legacy = token_hash(app_secret, candidate);
+        let valid = ct_eq(stored, &expected_legacy);
+        (valid, valid)
+    }
+}
+
+pub fn admin_hash_algorithm(stored: &str) -> &'static str {
+    if stored.starts_with("$argon2id$") {
+        "argon2id"
+    } else if stored.starts_with("$argon2") {
+        "argon2"
+    } else {
+        "sha256-legacy"
+    }
+}
+
 pub fn sign_admin_session(app_secret: &str) -> Result<String, String> {
     let exp = Utc::now().timestamp() + SESSION_TTL_SECS;
     let payload = exp.to_string();
@@ -157,5 +203,26 @@ mod tests {
         assert!(ct_eq("admin123", "admin123"));
         assert!(!ct_eq("admin123", "admin124"));
         assert!(!ct_eq("admin123", ""));
+    }
+
+    #[test]
+    fn argon2id_and_legacy_migration() {
+        let raw = "MyStrongAdminToken!2026";
+        let hashed = hash_admin_token(raw).expect("argon2id hash");
+        assert!(hashed.starts_with("$argon2id$"));
+        assert_eq!(admin_hash_algorithm(&hashed), "argon2id");
+        assert_eq!(verify_admin_token_hash("pepper", &hashed, raw), (true, false));
+        assert_eq!(
+            verify_admin_token_hash("pepper", &hashed, "wrong-token"),
+            (false, false)
+        );
+
+        let legacy = token_hash("pepper", raw);
+        assert_eq!(admin_hash_algorithm(&legacy), "sha256-legacy");
+        assert_eq!(verify_admin_token_hash("pepper", &legacy, raw), (true, true));
+        assert_eq!(
+            verify_admin_token_hash("pepper", &legacy, "wrong-token"),
+            (false, false)
+        );
     }
 }

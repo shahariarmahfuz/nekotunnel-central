@@ -123,7 +123,7 @@ export default function AdminLoginPage() {
           </h1>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
             {needsSetup
-              ? "First-time setup — stored securely (hashed) in PostgreSQL"
+              ? "First-time setup — stored securely with Argon2id in PostgreSQL"
               : "Sign in to manage tunnels and all platform services"}
           </p>
         </div>
