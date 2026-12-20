@@ -315,7 +315,11 @@ export function ServiceAdminPanel({ slug }: { slug: string }) {
       )}
 
       {/* Configuration Form */}
-      <form onSubmit={handleSave} className="mt-4 grid gap-4 lg:grid-cols-12">
+      <form
+        id="settings"
+        onSubmit={handleSave}
+        className="mt-4 grid scroll-mt-20 gap-4 lg:grid-cols-12"
+      >
         <Card className={isApiBacked ? "lg:col-span-7" : "lg:col-span-12"}>
           <CardHeader
             title="General Settings"
@@ -488,7 +492,8 @@ export function ServiceAdminPanel({ slug }: { slug: string }) {
       </form>
 
       {/* Request Logs */}
-      <Card className="mt-4 overflow-hidden">
+      <div id="logs" className="mt-4 scroll-mt-20">
+      <Card className="overflow-hidden">
         <CardHeader
           title="Recent Request Logs"
           description={
@@ -590,6 +595,7 @@ export function ServiceAdminPanel({ slug }: { slug: string }) {
           </>
         )}
       </Card>
+      </div>
     </AdminShell>
   );
 }
