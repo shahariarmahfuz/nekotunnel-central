@@ -209,6 +209,21 @@ pub async fn init_schema(pool: &PgPool) -> Result<(), String> {
         )
         ON CONFLICT (slug) DO NOTHING
         "#,
+        r#"
+        INSERT INTO platform_services (slug, name, description, category, public_path, admin_path, enabled, rate_limit_per_min, api_host)
+        VALUES (
+            'ig-downloader',
+            'Instagram Video Downloader',
+            'Download public Instagram reels, videos, and posts directly in HD.',
+            'media',
+            '/tools/ig-downloader',
+            '/admin/services/ig-downloader',
+            TRUE,
+            15,
+            'instagram-downloader-download-instagram-videos-stories1.p.rapidapi.com'
+        )
+        ON CONFLICT (slug) DO NOTHING
+        "#,
     ];
 
     let mut res = Ok(());

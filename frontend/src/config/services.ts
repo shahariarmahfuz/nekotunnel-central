@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Download, Radio, Wrench } from "lucide-react";
+import { Clapperboard, Download, Radio, Wrench } from "lucide-react";
 
 export type PublicService = {
   slug: string;
@@ -51,6 +51,8 @@ export function getServiceIcon(slug: string): LucideIcon {
   switch (slug) {
     case "fb-downloader":
       return Download;
+    case "ig-downloader":
+      return Clapperboard;
     case "tunnel":
       return Radio;
     default:
@@ -70,6 +72,17 @@ export const FALLBACK_PUBLIC_SERVICES: PublicService[] = [
       "Download public Facebook videos and reels in Low (SD) and High (HD) quality.",
     category: "media",
     public_path: "/tools/fb-downloader",
+    enabled: true,
+    maintenance_message: null,
+    configured: true,
+  },
+  {
+    slug: "ig-downloader",
+    name: "Instagram Video Downloader",
+    description:
+      "Download public Instagram reels, videos, and posts directly in HD.",
+    category: "media",
+    public_path: "/tools/ig-downloader",
     enabled: true,
     maintenance_message: null,
     configured: true,

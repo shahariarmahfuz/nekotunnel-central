@@ -19,5 +19,7 @@ services:
         value: "30"
       - key: RAPIDAPI_FB_HOST
         value: "facebook-reel-and-video-downloader.p.rapidapi.com"
+      - key: RAPIDAPI_IG_HOST
+        value: "instagram-downloader-download-instagram-videos-stories1.p.rapidapi.com"
       - key: RAPIDAPI_KEY
         sync: false

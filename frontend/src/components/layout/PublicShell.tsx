@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Download, LayoutGrid, Lock, Radio } from "lucide-react";
+import { BookOpen, Clapperboard, Download, LayoutGrid, Lock, Radio } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeProvider";
 
 const PUBLIC_NAV = [
   { href: "/", label: "Services", icon: LayoutGrid },
   { href: "/tools/fb-downloader", label: "FB Downloader", icon: Download },
+  { href: "/tools/ig-downloader", label: "IG Downloader", icon: Clapperboard },
   { href: "/docs", label: "Tunnel Docs", icon: BookOpen },
 ];
 
@@ -105,6 +106,12 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
               className="transition hover:text-zinc-900 dark:hover:text-zinc-100"
             >
               FB Downloader
+            </Link>
+            <Link
+              href="/tools/ig-downloader"
+              className="transition hover:text-zinc-900 dark:hover:text-zinc-100"
+            >
+              IG Downloader
             </Link>
             <Link
               href="/docs"

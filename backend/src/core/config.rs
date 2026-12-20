@@ -18,6 +18,7 @@ pub struct Config {
     pub cookie_secure: Option<bool>,
     pub rapidapi_key: Option<String>,
     pub rapidapi_fb_host: String,
+    pub rapidapi_ig_host: String,
 }
 
 impl Config {
@@ -69,6 +70,13 @@ impl Config {
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| "facebook-reel-and-video-downloader.p.rapidapi.com".to_string());
+        let rapidapi_ig_host = env::var("RAPIDAPI_IG_HOST")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| {
+                "instagram-downloader-download-instagram-videos-stories1.p.rapidapi.com".to_string()
+            });
 
         Ok(Self {
             database_url,
@@ -87,6 +95,7 @@ impl Config {
             cookie_secure,
             rapidapi_key,
             rapidapi_fb_host,
+            rapidapi_ig_host,
         })
     }
 }

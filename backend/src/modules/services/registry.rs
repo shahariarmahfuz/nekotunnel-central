@@ -121,7 +121,7 @@ pub fn router() -> Router<AppState> {
 
 fn env_api_key_for_slug(state: &AppState, slug: &str) -> Option<String> {
     match slug {
-        "fb-downloader" => state.config.rapidapi_key.clone(),
+        "fb-downloader" | "ig-downloader" => state.config.rapidapi_key.clone(),
         _ => None,
     }
 }
@@ -129,12 +129,13 @@ fn env_api_key_for_slug(state: &AppState, slug: &str) -> Option<String> {
 fn default_api_host_for_slug(state: &AppState, slug: &str) -> Option<String> {
     match slug {
         "fb-downloader" => Some(state.config.rapidapi_fb_host.clone()),
+        "ig-downloader" => Some(state.config.rapidapi_ig_host.clone()),
         _ => None,
     }
 }
 
 pub fn requires_api_key(slug: &str) -> bool {
-    matches!(slug, "fb-downloader")
+    matches!(slug, "fb-downloader" | "ig-downloader")
 }
 
 pub fn to_admin_dto(state: &AppState, row: ServiceRow) -> AdminServiceDto {
@@ -323,7 +324,7 @@ async fn list_public_services(State(state): State<AppState>) -> impl IntoRespons
                api_key_cipher, total_requests, success_requests, failed_requests,
                last_request_at, created_at, updated_at
         FROM platform_services
-        ORDER BY CASE WHEN slug = 'fb-downloader' THEN 0 WHEN slug = 'tunnel' THEN 1 ELSE 2 END, name ASC
+        ORDER BY CASE WHEN slug = 'fb-downloader' THEN 0 WHEN slug = 'ig-downloader' THEN 1 WHEN slug = 'tunnel' THEN 2 ELSE 3 END, name ASC
         "#,
     )
     .fetch_all(&state.pool)

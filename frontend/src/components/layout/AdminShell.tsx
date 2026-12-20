@@ -7,6 +7,7 @@ import {
   Activity,
   Blocks,
   BookOpen,
+  Clapperboard,
   Cloud,
   Download,
   ExternalLink,
@@ -43,6 +44,13 @@ const NAV_SECTIONS: NavSection[] = [
         label: "FB Downloader",
         shortLabel: "FB DL",
         icon: Download,
+        matchPrefix: true,
+      },
+      {
+        href: "/admin/services/ig-downloader",
+        label: "IG Downloader",
+        shortLabel: "IG DL",
+        icon: Clapperboard,
         matchPrefix: true,
       },
       {

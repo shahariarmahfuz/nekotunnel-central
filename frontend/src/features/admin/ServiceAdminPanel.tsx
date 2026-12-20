@@ -186,7 +186,11 @@ export function ServiceAdminPanel({ slug }: { slug: string }) {
     }
   };
 
-  const isApiBacked = slug === "fb-downloader";
+  const isApiBacked = slug === "fb-downloader" || slug === "ig-downloader";
+  const hostPlaceholder =
+    slug === "ig-downloader"
+      ? "instagram-downloader-download-instagram-videos-stories1.p.rapidapi.com"
+      : "facebook-reel-and-video-downloader.p.rapidapi.com";
   const Icon = getServiceIcon(slug);
 
   const successRate =
@@ -199,7 +203,7 @@ export function ServiceAdminPanel({ slug }: { slug: string }) {
       title={service ? service.name : "Service Management"}
       subtitle={
         service
-          ? `Unified management panel · /tools/${slug === "tunnel" ? "docs" : slug}`
+          ? `Unified management panel · ${service.public_path}`
           : "Loading service configuration and telemetry"
       }
       actions={
@@ -429,7 +433,7 @@ export function ServiceAdminPanel({ slug }: { slug: string }) {
                 <Input
                   value={apiHost}
                   onChange={(e) => setApiHost(e.target.value)}
-                  placeholder="facebook-reel-and-video-downloader.p.rapidapi.com"
+                  placeholder={hostPlaceholder}
                   className="font-mono text-xs"
                 />
               </div>
