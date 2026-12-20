@@ -1,10 +1,22 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Plus, RefreshCw, Rocket, Server, Terminal, Trash2, Unlock, X } from "lucide-react";
+import {
+  GitBranch,
+  Plus,
+  RefreshCw,
+  Rocket,
+  Server,
+  Table2,
+  Terminal,
+  Trash2,
+  Unlock,
+  X,
+} from "lucide-react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { CopyButton } from "@/components/CopyButton";
 import { StatusBadge } from "@/components/StatusBadge";
+import { TunnelSlotsPlan, type TunnelSlotItem } from "@/features/tunnel/TunnelSlotsPlan";
 import {
   Button,
   Card,
@@ -25,17 +37,7 @@ type AccountItem = {
   status: string;
 };
 
-type SlotItem = {
-  id: string;
-  account_label: string | null;
-  project_name: string;
-  service_name: string;
-  server_addr: string | null;
-  server_port: number | null;
-  remote_port: number;
-  status: string;
-  last_error: string | null;
-};
+type SlotItem = TunnelSlotItem;
 
 type InspectData = {
   project_name: string;
@@ -53,6 +55,7 @@ export default function SlotsPage() {
   const [inspectData, setInspectData] = useState<InspectData | null>(null);
   const [inspectingId, setInspectingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"tree" | "table">("tree");
 
   const [accountId, setAccountId] = useState("");
   const [count, setCount] = useState(1);
@@ -83,25 +86,7 @@ export default function SlotsPage() {
   useEffect(() => {
     load();
     const timer = setInterval(load, 8000);
-    const inspectSlot = async (s: SlotItem) => {
-    setError(null);
-    setInspectingId(s.id);
-    try {
-      const res = await apiFetch<Omit<InspectData, "project_name">>(
-        `/api/admin/slots/${s.id}/inspect`
-      );
-      setInspectData({
-        project_name: s.project_name,
-        ...res,
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to inspect Railway slot");
-    } finally {
-      setInspectingId(null);
-    }
-  };
-
-  return () => clearInterval(timer);
+    return () => clearInterval(timer);
   }, [load]);
 
   const handleCreateRailway = async (e: FormEvent) => {
@@ -359,13 +344,53 @@ export default function SlotsPage() {
 
       {/* Slot Pool */}
       <Card className="mt-5 overflow-hidden">
-        <CardHeader title={`Slot Pool (${slots.length})`} />
+        <CardHeader
+          title={`Slot Pool (${slots.length})`}
+          description="Expand any slot to inspect deployment steps, endpoint, and actions"
+          action={
+            slots.length > 0 ? (
+              <div className="inline-flex rounded-xl border border-border bg-muted p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("tree")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium transition ${
+                    viewMode === "tree"
+                      ? "bg-card text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <GitBranch className="h-3.5 w-3.5" />
+                  <span>Tree</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("table")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium transition ${
+                    viewMode === "table"
+                      ? "bg-card text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Table2 className="h-3.5 w-3.5" />
+                  <span>Table</span>
+                </button>
+              </div>
+            ) : null
+          }
+        />
 
         {!slots.length ? (
           <EmptyState
             icon={<Server className="h-4 w-4" />}
             title="No tunnel slots yet"
             description="Deploy a slot using Railway CLI or add a manual slot above."
+          />
+        ) : viewMode === "tree" ? (
+          <TunnelSlotsPlan
+            slots={slots}
+            inspectingId={inspectingId}
+            onAction={runSlotAction}
+            onInspect={inspectSlot}
           />
         ) : (
           <>

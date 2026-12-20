@@ -7,7 +7,6 @@ import {
   Activity,
   Blocks,
   BookOpen,
-  ChevronDown,
   Clapperboard,
   Cloud,
   Download,
@@ -16,7 +15,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
-  Menu,
+  PanelLeft,
   Radio,
   Server,
   Settings,
@@ -24,6 +23,26 @@ import {
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeProvider";
+import {
+  AnimatedSidebar,
+  AnimatedSidebarClose,
+  AnimatedSidebarContent,
+  AnimatedSidebarFooter,
+  AnimatedSidebarGroup,
+  AnimatedSidebarGroupContent,
+  AnimatedSidebarGroupLabel,
+  AnimatedSidebarHeader,
+  AnimatedSidebarInset,
+  AnimatedSidebarMenu,
+  AnimatedSidebarMenuButton,
+  AnimatedSidebarMenuItem,
+  AnimatedSidebarMenuSub,
+  AnimatedSidebarMenuSubButton,
+  AnimatedSidebarMenuSubItem,
+  AnimatedSidebarProvider,
+  AnimatedSidebarRail,
+  AnimatedSidebarTrigger,
+} from "@/components/ui/animated-sidebar";
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -184,6 +203,8 @@ function findActiveGroupId(pathname: string): string | null {
   return null;
 }
 
+const SIDEBAR_OPEN_KEY = "nekotunnel-admin-sidebar-open";
+
 export function AdminShell({
   title,
   subtitle,
@@ -198,16 +219,30 @@ export function AdminShell({
   const pathname = usePathname();
   const router = useRouter();
   const [checkedAuth, setCheckedAuth] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [currentHash, setCurrentHash] = useState("");
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-    const activeGroup = findActiveGroupId(pathname);
-    return {
-      tunnel: activeGroup === null || activeGroup === "tunnel",
-      "fb-downloader": activeGroup === "fb-downloader",
-      "ig-downloader": activeGroup === "ig-downloader",
-    };
+  const [desktopOpen, setDesktopOpen] = useState(true);
+  const [openGroup, setOpenGroup] = useState<string | null>(() => {
+    return findActiveGroupId(pathname) ?? "tunnel";
   });
+
+  // Restore desktop sidebar expanded/collapsed rail preference
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_OPEN_KEY);
+      if (saved === "0") setDesktopOpen(false);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleDesktopOpenChange = (next: boolean) => {
+    setDesktopOpen(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -228,7 +263,6 @@ export function AdminShell({
     };
   }, [router]);
 
-  // Track URL hash for active sub-button highlight
   useEffect(() => {
     const syncHash = () => setCurrentHash(window.location.hash || "");
     syncHash();
@@ -236,42 +270,28 @@ export function AdminShell({
     return () => window.removeEventListener("hashchange", syncHash);
   }, [pathname]);
 
-  // Auto-expand the active service group and close mobile drawer on route change
   useEffect(() => {
     const activeGroup = findActiveGroupId(pathname);
     if (activeGroup) {
-      setOpenGroups((prev) => (prev[activeGroup] ? prev : { ...prev, [activeGroup]: true }));
+      setOpenGroup(activeGroup);
     }
-    setDrawerOpen(false);
   }, [pathname]);
 
-  // Escape key and body scroll lock for mobile drawer
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [drawerOpen]);
-
-  const toggleGroup = (id: string) => {
-    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const handleLinkClick = (href: string) => {
-    const { hash } = splitHref(href);
+  const navigateInternal = (href: string) => {
+    const { path, hash } = splitHref(href);
     setCurrentHash(hash);
-    setDrawerOpen(false);
+    if (pathname === path && hash) {
+      const el = document.getElementById(hash.slice(1));
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        window.history.replaceState(null, "", href);
+        return;
+      }
+    }
+    router.push(href);
   };
 
   const handleLogout = async () => {
-    setDrawerOpen(false);
     await fetch("/api/admin/logout", {
       method: "POST",
       credentials: "same-origin",
@@ -281,9 +301,9 @@ export function AdminShell({
 
   if (!checkedAuth) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
-        <div className="flex items-center gap-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-          <span className="h-2 w-2 animate-ping rounded-full bg-zinc-900 dark:bg-zinc-200" />
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="flex items-center gap-2.5 text-xs font-medium text-muted-foreground">
+          <span className="h-2 w-2 animate-ping rounded-full bg-foreground" />
           Loading workspace...
         </div>
       </div>
@@ -292,277 +312,209 @@ export function AdminShell({
 
   const activeGroupId = findActiveGroupId(pathname);
 
-  const renderSidebarContent = (showClose: boolean) => (
-    <div className="flex h-full flex-col">
-      {/* Header */}
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200/80 px-4 dark:border-zinc-800/80">
-        <Link
-          href="/admin"
-          onClick={() => handleLinkClick("/admin")}
-          className="flex items-center gap-2.5"
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950">
-            <Radio className="h-4 w-4" />
-          </div>
-          <div className="leading-tight">
-            <div className="text-sm font-semibold tracking-tight">NekoTunnel</div>
-            <div className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-              Admin Control Plane
+  return (
+    <AnimatedSidebarProvider
+      open={desktopOpen}
+      onOpenChange={handleDesktopOpenChange}
+      className="bg-background text-foreground"
+    >
+      <AnimatedSidebar
+        ariaLabel="NekoTunnel Admin"
+        collapsible="icon"
+        variant="sidebar"
+      >
+        <AnimatedSidebarHeader className="border-b border-border p-3">
+          <div className="flex min-h-9 items-center gap-2.5 overflow-hidden px-1.5">
+            <Link
+              href="/admin"
+              className="grid size-8 shrink-0 place-items-center rounded-xl bg-foreground text-background shadow-2xs"
+            >
+              <Radio aria-hidden="true" className="size-4" />
+            </Link>
+            <div className="min-w-0 flex-1 leading-tight group-data-[state=collapsed]/sidebar:hidden">
+              <div className="truncate text-sm font-semibold tracking-tight text-foreground">
+                NekoTunnel
+              </div>
+              <div className="truncate text-[10px] font-medium text-muted-foreground">
+                Admin Control Plane
+              </div>
             </div>
+            <AnimatedSidebarClose className="ml-auto size-8 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden">
+              <X aria-hidden="true" className="size-4" />
+            </AnimatedSidebarClose>
           </div>
-        </Link>
-        {showClose && (
+        </AnimatedSidebarHeader>
+
+        <AnimatedSidebarContent>
+          {/* Primary Platform links */}
+          <AnimatedSidebarGroup>
+            <AnimatedSidebarGroupLabel>Platform</AnimatedSidebarGroupLabel>
+            <AnimatedSidebarGroupContent>
+              <AnimatedSidebarMenu>
+                {PRIMARY_LINKS.map((item) => {
+                  const Icon = item.icon;
+                  const active = isItemActive(pathname, currentHash, item);
+                  return (
+                    <AnimatedSidebarMenuItem key={item.href}>
+                      <AnimatedSidebarMenuButton
+                        isActive={active}
+                        icon={<Icon className="size-4" />}
+                        onSelect={() => navigateInternal(item.href)}
+                      >
+                        {item.label}
+                      </AnimatedSidebarMenuButton>
+                    </AnimatedSidebarMenuItem>
+                  );
+                })}
+              </AnimatedSidebarMenu>
+            </AnimatedSidebarGroupContent>
+          </AnimatedSidebarGroup>
+
+          {/* Collapsible Services with animated sub-buttons */}
+          <AnimatedSidebarGroup>
+            <AnimatedSidebarGroupLabel>Services</AnimatedSidebarGroupLabel>
+            <AnimatedSidebarGroupContent>
+              <AnimatedSidebarMenu>
+                {SERVICE_GROUPS.map((group) => {
+                  const GroupIcon = group.icon;
+                  const isOpen = openGroup === group.id;
+                  const hasActiveChild = activeGroupId === group.id;
+                  return (
+                    <AnimatedSidebarMenuItem key={group.id}>
+                      <AnimatedSidebarMenuButton
+                        isActive={hasActiveChild}
+                        ariaExpanded={isOpen}
+                        icon={<GroupIcon className="size-4" />}
+                        onSelect={() => {
+                          setOpenGroup((current) =>
+                            current === group.id ? null : group.id,
+                          );
+                        }}
+                      >
+                        {group.label}
+                      </AnimatedSidebarMenuButton>
+
+                      <AnimatedSidebarMenuSub open={isOpen}>
+                        {group.items.map((sub) => {
+                          const SubIcon = sub.icon;
+                          const active = isItemActive(pathname, currentHash, sub);
+                          return (
+                            <AnimatedSidebarMenuSubItem key={sub.href}>
+                              <AnimatedSidebarMenuSubButton
+                                isActive={active}
+                                icon={<SubIcon className="size-3.5" />}
+                                href={sub.external ? sub.href : undefined}
+                                target={sub.external ? "_blank" : undefined}
+                                onSelect={
+                                  sub.external
+                                    ? undefined
+                                    : () => navigateInternal(sub.href)
+                                }
+                              >
+                                {sub.label}
+                              </AnimatedSidebarMenuSubButton>
+                            </AnimatedSidebarMenuSubItem>
+                          );
+                        })}
+                      </AnimatedSidebarMenuSub>
+                    </AnimatedSidebarMenuItem>
+                  );
+                })}
+              </AnimatedSidebarMenu>
+            </AnimatedSidebarGroupContent>
+          </AnimatedSidebarGroup>
+
+          {/* System links */}
+          <AnimatedSidebarGroup>
+            <AnimatedSidebarGroupLabel>System</AnimatedSidebarGroupLabel>
+            <AnimatedSidebarGroupContent>
+              <AnimatedSidebarMenu>
+                {SYSTEM_LINKS.map((item) => {
+                  const Icon = item.icon;
+                  const active = isItemActive(pathname, currentHash, item);
+                  return (
+                    <AnimatedSidebarMenuItem key={item.href}>
+                      <AnimatedSidebarMenuButton
+                        isActive={active}
+                        icon={<Icon className="size-4" />}
+                        onSelect={() => navigateInternal(item.href)}
+                      >
+                        {item.label}
+                      </AnimatedSidebarMenuButton>
+                    </AnimatedSidebarMenuItem>
+                  );
+                })}
+              </AnimatedSidebarMenu>
+            </AnimatedSidebarGroupContent>
+          </AnimatedSidebarGroup>
+        </AnimatedSidebarContent>
+
+        <AnimatedSidebarFooter>
+          <AnimatedSidebarMenu>
+            <AnimatedSidebarMenuItem>
+              <AnimatedSidebarMenuButton
+                icon={<ExternalLink className="size-4" />}
+                href="/"
+                target="_blank"
+              >
+                Public Portal
+              </AnimatedSidebarMenuButton>
+            </AnimatedSidebarMenuItem>
+          </AnimatedSidebarMenu>
+
+          <div className="flex items-center justify-between px-2.5 py-1 group-data-[state=collapsed]/sidebar:justify-center group-data-[state=collapsed]/sidebar:px-0">
+            <span className="text-xs text-muted-foreground group-data-[state=collapsed]/sidebar:hidden">
+              Appearance
+            </span>
+            <ThemeToggle compact />
+          </div>
+
           <button
             type="button"
-            onClick={() => setDrawerOpen(false)}
-            aria-label="Close menu"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            onClick={handleLogout}
+            title="Sign out"
+            className="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-300 group-data-[state=collapsed]/sidebar:justify-center group-data-[state=collapsed]/sidebar:px-0"
           >
-            <X className="h-4 w-4" />
+            <LogOut className="size-4 shrink-0" />
+            <span className="truncate group-data-[state=collapsed]/sidebar:hidden">
+              Sign out
+            </span>
           </button>
-        )}
-      </div>
+        </AnimatedSidebarFooter>
 
-      {/* Scrollable Navigation */}
-      <nav aria-label="Admin Navigation" className="flex-1 space-y-5 overflow-y-auto p-3">
-        {/* Primary Links */}
-        <div className="space-y-1">
-          <div className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            Platform
+        <AnimatedSidebarRail />
+      </AnimatedSidebar>
+
+      <AnimatedSidebarInset className="bg-background">
+        {/* Clean Top Header with Animated Sidebar Trigger */}
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <AnimatedSidebarTrigger className="border border-border bg-card text-muted-foreground shadow-2xs transition-colors hover:bg-muted hover:text-foreground">
+              <PanelLeft aria-hidden="true" className="size-4" />
+            </AnimatedSidebarTrigger>
+            <div className="h-4 w-px bg-border" />
+            <p className="truncate text-sm font-semibold tracking-tight text-foreground">
+              {title}
+            </p>
           </div>
-          {PRIMARY_LINKS.map((item) => {
-            const Icon = item.icon;
-            const active = isItemActive(pathname, currentHash, item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => handleLinkClick(item.href)}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${
-                  active
-                    ? "bg-zinc-900 text-white shadow-2xs dark:bg-zinc-800 dark:text-white"
-                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
 
-        {/* Collapsible Services & Sub-Buttons */}
-        <div className="space-y-1.5">
-          <div className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            Services
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden font-mono text-[10px] text-muted-foreground lg:inline">
+              ⌘B
+            </span>
+            <ThemeToggle compact />
           </div>
-          {SERVICE_GROUPS.map((group) => {
-            const GroupIcon = group.icon;
-            const isOpen = Boolean(openGroups[group.id]);
-            const hasActiveChild = activeGroupId === group.id;
-            const panelId = `nav-group-${showClose ? "mobile" : "desktop"}-${group.id}`;
-
-            return (
-              <div key={group.id} className="rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group.id)}
-                  aria-expanded={isOpen}
-                  aria-controls={panelId}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${
-                    hasActiveChild
-                      ? "bg-zinc-100 text-zinc-950 dark:bg-zinc-900 dark:text-white"
-                      : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <GroupIcon className="h-4 w-4 shrink-0" />
-                    <span>{group.label}</span>
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 ${
-                      isOpen ? "rotate-180 text-zinc-600 dark:text-zinc-300" : ""
-                    }`}
-                  />
-                </button>
-
-                <div
-                  id={panelId}
-                  className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-                    isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                  }`}
-                >
-                  <div className="overflow-hidden">
-                    <div className="ml-5 mt-1 space-y-0.5 border-l border-zinc-200 pl-2.5 dark:border-zinc-800">
-                      {group.items.map((sub) => {
-                        const SubIcon = sub.icon;
-                        const active = isItemActive(pathname, currentHash, sub);
-                        const classes = `flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-                          active
-                            ? "bg-zinc-900 text-white shadow-2xs dark:bg-zinc-800 dark:text-white"
-                            : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
-                        }`;
-
-                        if (sub.external) {
-                          return (
-                            <Link
-                              key={sub.href}
-                              href={sub.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => setDrawerOpen(false)}
-                              className={classes}
-                            >
-                              <span className="flex items-center gap-2">
-                                <SubIcon className="h-3.5 w-3.5 shrink-0" />
-                                <span>{sub.label}</span>
-                              </span>
-                            </Link>
-                          );
-                        }
-
-                        return (
-                          <Link
-                            key={sub.href}
-                            href={sub.href}
-                            onClick={() => handleLinkClick(sub.href)}
-                            className={classes}
-                          >
-                            <span className="flex items-center gap-2">
-                              <SubIcon className="h-3.5 w-3.5 shrink-0" />
-                              <span>{sub.label}</span>
-                            </span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* System */}
-        <div className="space-y-1">
-          <div className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            System
-          </div>
-          {SYSTEM_LINKS.map((item) => {
-            const Icon = item.icon;
-            const active = isItemActive(pathname, currentHash, item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => handleLinkClick(item.href)}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${
-                  active
-                    ? "bg-zinc-900 text-white shadow-2xs dark:bg-zinc-800 dark:text-white"
-                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-
-      {/* Footer Actions */}
-      <div className="shrink-0 space-y-2 border-t border-zinc-200/80 p-3 dark:border-zinc-800/80">
-        <Link
-          href="/"
-          onClick={() => setDrawerOpen(false)}
-          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
-        >
-          <span>Public Portal</span>
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
-        <div className="flex items-center justify-between px-3 py-0.5">
-          <span className="text-xs text-zinc-500 dark:text-zinc-400">Appearance</span>
-          <ThemeToggle />
-        </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-zinc-600 transition hover:bg-rose-50 hover:text-rose-700 dark:text-zinc-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
-        >
-          <LogOut className="h-4 w-4" />
-          <span>Sign out</span>
-        </button>
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 lg:flex">
-      {/* Desktop Sticky Sidebar */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-zinc-200/80 lg:bg-white dark:lg:border-zinc-800/80 dark:lg:bg-zinc-950">
-        {renderSidebarContent(false)}
-      </aside>
-
-      {/* Mobile Slide-in Drawer */}
-      <div
-        className={`fixed inset-0 z-50 lg:hidden ${
-          drawerOpen ? "pointer-events-auto" : "pointer-events-none"
-        }`}
-        aria-hidden={!drawerOpen}
-      >
-        <div
-          onClick={() => setDrawerOpen(false)}
-          className={`absolute inset-0 bg-zinc-950/50 backdrop-blur-[2px] transition-opacity duration-200 ${
-            drawerOpen ? "opacity-100" : "opacity-0"
-          }`}
-        />
-        <aside
-          role="dialog"
-          aria-modal="true"
-          aria-label="Admin menu"
-          className={`absolute inset-y-0 left-0 w-[82vw] max-w-[300px] border-r border-zinc-200 bg-white shadow-2xl transition-transform duration-250 ease-out dark:border-zinc-800 dark:bg-zinc-950 ${
-            drawerOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
-        >
-          {renderSidebarContent(true)}
-        </aside>
-      </div>
-
-      {/* Main Wrapper */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Clean Mobile Top Header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/85 px-4 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85 lg:hidden">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Open menu"
-              aria-expanded={drawerOpen}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-700 shadow-2xs transition hover:bg-zinc-50 active:scale-[0.97] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            >
-              <Menu className="h-4.5 w-4.5" />
-            </button>
-            <Link href="/admin" className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950">
-                <Radio className="h-3.5 w-3.5" />
-              </div>
-              <span className="text-sm font-semibold tracking-tight">
-                NekoTunnel Admin
-              </span>
-            </Link>
-          </div>
-          <ThemeToggle compact />
         </header>
 
-        {/* Page Content */}
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-10 sm:px-6 lg:px-8 lg:py-8">
+        {/* Main Page Content */}
+        <div className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-10 sm:px-6 lg:px-8 lg:py-7">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                 {title}
               </h1>
               {subtitle && (
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 sm:text-sm">
+                <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
                   {subtitle}
                 </p>
               )}
@@ -574,8 +526,8 @@ export function AdminShell({
             )}
           </div>
           {children}
-        </main>
-      </div>
-    </div>
+        </div>
+      </AnimatedSidebarInset>
+    </AnimatedSidebarProvider>
   );
 }
