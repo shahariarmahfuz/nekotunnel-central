@@ -50,6 +50,21 @@ async fn main() {
 
     tracing::info!("PostgreSQL schema initialized");
 
+    match crate::core::auth::bootstrap_admin_token_if_missing(
+        &pool,
+        &config.app_secret,
+        config.admin_token.as_deref(),
+    )
+    .await
+    {
+        Ok(true) => tracing::info!("Seeded initial admin token hash into PostgreSQL app_settings"),
+        Ok(false) => {}
+        Err(err) => {
+            tracing::error!("{err}");
+            std::process::exit(1);
+        }
+    }
+
     let cleanup_pool = pool.clone();
     let cleanup_interval = config.cleanup_interval_seconds;
     let session_ttl = config.session_ttl_seconds;

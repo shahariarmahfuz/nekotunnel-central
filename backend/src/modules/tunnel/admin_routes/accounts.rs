@@ -16,7 +16,7 @@ use crate::{
 };
 
 pub async fn list_accounts(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -50,7 +50,7 @@ pub async fn start_account_login(
     headers: HeaderMap,
     Json(req): Json<StartCliLoginReq>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -80,7 +80,7 @@ pub async fn get_account_login_status(
     headers: HeaderMap,
     Path(job_id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -100,7 +100,7 @@ pub async fn verify_account(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -159,7 +159,7 @@ pub async fn toggle_account(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -199,7 +199,7 @@ pub async fn delete_account(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 

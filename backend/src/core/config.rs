@@ -6,7 +6,7 @@ pub struct Config {
     pub backend_addr: String,
     pub app_secret: String,
     pub encryption_key: String,
-    pub admin_token: String,
+    pub admin_token: Option<String>,
     pub session_ttl_seconds: i64,
     pub cleanup_interval_seconds: u64,
     pub railway_cli_path: String,
@@ -28,8 +28,10 @@ impl Config {
             env::var("APP_SECRET").map_err(|_| "APP_SECRET is required".to_string())?;
         let encryption_key =
             env::var("ENCRYPTION_KEY").map_err(|_| "ENCRYPTION_KEY is required".to_string())?;
-        let admin_token =
-            env::var("ADMIN_TOKEN").map_err(|_| "ADMIN_TOKEN is required".to_string())?;
+        let admin_token = env::var("ADMIN_TOKEN")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
 
         let backend_addr =
             env::var("BACKEND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".to_string());

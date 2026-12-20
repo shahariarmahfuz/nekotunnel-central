@@ -366,7 +366,7 @@ async fn list_admin_services(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -385,7 +385,7 @@ async fn get_admin_service(
     headers: HeaderMap,
     Path(slug): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -438,7 +438,7 @@ async fn update_admin_service(
     Path(slug): Path<String>,
     Json(req): Json<UpdateServiceReq>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -573,7 +573,7 @@ async fn list_service_logs(
     headers: HeaderMap,
     Path(slug): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -606,7 +606,7 @@ async fn clear_service_logs(
     headers: HeaderMap,
     Path(slug): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 

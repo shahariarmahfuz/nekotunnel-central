@@ -25,7 +25,7 @@ use crate::{
 };
 
 pub async fn list_slots(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -68,7 +68,7 @@ pub async fn add_manual_slot(
     headers: HeaderMap,
     Json(req): Json<ManualSlotReq>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -161,7 +161,7 @@ pub async fn create_railway_slots(
     headers: HeaderMap,
     Json(req): Json<CreateSlotsReq>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -217,7 +217,7 @@ pub async fn refresh_slot(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -274,7 +274,7 @@ pub async fn inspect_slot(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -331,7 +331,7 @@ pub async fn redeploy_slot(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -388,7 +388,7 @@ pub async fn force_free_slot(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -438,7 +438,7 @@ pub async fn delete_slot(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 

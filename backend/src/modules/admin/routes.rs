@@ -5,15 +5,19 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::{
     core::{
+        audit::record_audit,
         auth::{
-            is_admin_authorized, is_https_request, require_admin, SESSION_COOKIE_NAME,
+            get_stored_admin_token_hash, is_admin_authorized, is_https_request, require_admin,
+            set_initial_admin_token_db, update_admin_token_db, verify_admin_token_db,
+            ADMIN_TOKEN_SETTING_KEY, SESSION_COOKIE_NAME,
         },
-        security::{sign_admin_session, verify_admin_token},
+        security::sign_admin_session,
         state::AppState,
     },
     modules::{
@@ -27,9 +31,13 @@ use crate::{
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/api/admin/setup-status", get(setup_status))
+        .route("/api/admin/setup", post(admin_setup))
         .route("/api/admin/login", post(admin_login))
         .route("/api/admin/logout", post(admin_logout))
         .route("/api/admin/me", get(admin_me))
+        .route("/api/admin/auth/info", get(admin_auth_info))
+        .route("/api/admin/auth/change-token", post(change_admin_token))
         .route("/api/admin/overview", get(admin_overview))
         .route("/api/admin/logs", get(list_logs))
 }
@@ -39,12 +47,126 @@ struct LoginReq {
     admin_token: String,
 }
 
+#[derive(Deserialize)]
+struct SetupReq {
+    admin_token: String,
+}
+
+#[derive(Deserialize)]
+struct ChangeTokenReq {
+    current_token: String,
+    new_token: String,
+}
+
+fn build_session_cookie(headers: &HeaderMap, state: &AppState, session_val: &str) -> String {
+    let secure_attr = if is_https_request(headers, state) {
+        "; Secure"
+    } else {
+        ""
+    };
+    format!(
+        "{SESSION_COOKIE_NAME}={session_val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800{secure_attr}"
+    )
+}
+
+async fn setup_status(State(state): State<AppState>) -> impl IntoResponse {
+    match get_stored_admin_token_hash(&state.pool).await {
+        Ok(existing) => (
+            StatusCode::OK,
+            Json(json!({ "needs_setup": existing.is_none() })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn admin_setup(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<SetupReq>,
+) -> impl IntoResponse {
+    let token = req.admin_token.trim();
+    if token.len() < 8 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "detail": "Admin token must be at least 8 characters long." })),
+        )
+            .into_response();
+    }
+
+    match set_initial_admin_token_db(&state.pool, &state.config.app_secret, token).await {
+        Ok(true) => {
+            let _ = record_audit(
+                &state.pool,
+                "admin",
+                "admin.token_initialized",
+                Some("Stored admin token hash in PostgreSQL app_settings"),
+            )
+            .await;
+
+            let Ok(session_val) = sign_admin_session(&state.config.app_secret) else {
+                return (
+                    StatusCode::OK,
+                    Json(json!({ "ok": true })),
+                )
+                    .into_response();
+            };
+
+            let cookie = build_session_cookie(&headers, &state, &session_val);
+            (
+                StatusCode::CREATED,
+                [(header::SET_COOKIE, cookie)],
+                Json(json!({ "ok": true })),
+            )
+                .into_response()
+        }
+        Ok(false) => (
+            StatusCode::CONFLICT,
+            Json(json!({ "detail": "Admin token is already configured in the database." })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "detail": err.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
 async fn admin_login(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<LoginReq>,
 ) -> impl IntoResponse {
-    if !verify_admin_token(&state.config.admin_token, Some(req.admin_token.trim())) {
+    let has_token = match get_stored_admin_token_hash(&state.pool).await {
+        Ok(v) => v.is_some(),
+        Err(err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "detail": err.to_string() })),
+            )
+                .into_response();
+        }
+    };
+
+    if !has_token {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "detail": "No admin token exists yet. Complete first-time setup to create one.",
+                "needs_setup": true
+            })),
+        )
+            .into_response();
+    }
+
+    if !verify_admin_token_db(&state.pool, &state.config.app_secret, Some(req.admin_token.trim()))
+        .await
+    {
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({ "detail": "Wrong admin token" })),
@@ -60,15 +182,7 @@ async fn admin_login(
             .into_response();
     };
 
-    let secure_attr = if is_https_request(&headers, &state) {
-        "; Secure"
-    } else {
-        ""
-    };
-    let cookie = format!(
-        "{SESSION_COOKIE_NAME}={session_val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800{secure_attr}"
-    );
-
+    let cookie = build_session_cookie(&headers, &state, &session_val);
     (
         StatusCode::OK,
         [(header::SET_COOKIE, cookie)],
@@ -94,15 +208,92 @@ async fn admin_logout(State(state): State<AppState>, headers: HeaderMap) -> impl
 }
 
 async fn admin_me(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    if is_admin_authorized(&headers, &state) {
+    if is_admin_authorized(&headers, &state).await {
         (StatusCode::OK, Json(json!({ "authenticated": true })))
     } else {
         (StatusCode::UNAUTHORIZED, Json(json!({ "authenticated": false })))
     }
 }
 
+async fn admin_auth_info(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
+    if let Err(err) = require_admin(&headers, &state).await {
+        return err.into_response();
+    }
+
+    let updated_at = sqlx::query_scalar::<_, DateTime<Utc>>(
+        "SELECT updated_at FROM app_settings WHERE key = $1",
+    )
+    .bind(ADMIN_TOKEN_SETTING_KEY)
+    .fetch_optional(&state.pool)
+    .await
+    .ok()
+    .flatten();
+
+    (
+        StatusCode::OK,
+        Json(json!({
+            "storage": "postgresql",
+            "table": "app_settings",
+            "key": ADMIN_TOKEN_SETTING_KEY,
+            "updated_at": updated_at,
+        })),
+    )
+        .into_response()
+}
+
+async fn change_admin_token(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<ChangeTokenReq>,
+) -> impl IntoResponse {
+    if let Err(err) = require_admin(&headers, &state).await {
+        return err.into_response();
+    }
+
+    let new_token = req.new_token.trim();
+    if new_token.len() < 8 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "detail": "New admin token must be at least 8 characters long." })),
+        )
+            .into_response();
+    }
+
+    if !verify_admin_token_db(
+        &state.pool,
+        &state.config.app_secret,
+        Some(req.current_token.trim()),
+    )
+    .await
+    {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "detail": "Current admin token is incorrect." })),
+        )
+            .into_response();
+    }
+
+    if let Err(err) = update_admin_token_db(&state.pool, &state.config.app_secret, new_token).await {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "detail": err.to_string() })),
+        )
+            .into_response();
+    }
+
+    let _ = record_audit(
+        &state.pool,
+        "admin",
+        "admin.token_rotated",
+        Some("Updated admin_token_hash in PostgreSQL app_settings"),
+    )
+    .await;
+
+    (StatusCode::OK, Json(json!({ "ok": true }))).into_response()
+}
+
 async fn admin_overview(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -195,7 +386,7 @@ async fn admin_overview(State(state): State<AppState>, headers: HeaderMap) -> im
 }
 
 async fn list_logs(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 

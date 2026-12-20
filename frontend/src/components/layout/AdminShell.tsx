@@ -15,6 +15,7 @@ import {
   LogOut,
   Radio,
   Server,
+  Settings,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeProvider";
 
@@ -42,6 +43,13 @@ const NAV_SECTIONS: NavSection[] = [
         label: "FB Downloader",
         shortLabel: "FB DL",
         icon: Download,
+        matchPrefix: true,
+      },
+      {
+        href: "/admin/settings",
+        label: "Settings",
+        shortLabel: "Settings",
+        icon: Settings,
         matchPrefix: true,
       },
     ],
@@ -244,6 +252,18 @@ export function AdminShell({
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Portal</span>
+            </Link>
+            <Link
+              href="/admin/settings"
+              title="Settings"
+              aria-label="Settings"
+              className={`inline-flex h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${
+                pathname === "/admin/settings"
+                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              }`}
+            >
+              <Settings className="h-3.5 w-3.5" />
             </Link>
             <Link
               href="/admin/docs"

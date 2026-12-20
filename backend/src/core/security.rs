@@ -89,13 +89,6 @@ pub fn ct_eq(a: &str, b: &str) -> bool {
     a.as_bytes().ct_eq(b.as_bytes()).into()
 }
 
-pub fn verify_admin_token(expected: &str, provided: Option<&str>) -> bool {
-    match provided {
-        Some(v) if !expected.is_empty() => ct_eq(expected, v),
-        _ => false,
-    }
-}
-
 pub fn sign_admin_session(app_secret: &str) -> Result<String, String> {
     let exp = Utc::now().timestamp() + SESSION_TTL_SECS;
     let payload = exp.to_string();
@@ -161,8 +154,8 @@ mod tests {
         assert!(!verify_admin_session("wrong-secret", &cookie));
         assert!(!verify_admin_session("my-app-secret", "0.deadbeef"));
 
-        assert!(verify_admin_token("admin123", Some("admin123")));
-        assert!(!verify_admin_token("admin123", Some("admin124")));
-        assert!(!verify_admin_token("admin123", None));
+        assert!(ct_eq("admin123", "admin123"));
+        assert!(!ct_eq("admin123", "admin124"));
+        assert!(!ct_eq("admin123", ""));
     }
 }

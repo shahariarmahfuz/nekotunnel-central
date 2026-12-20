@@ -12,7 +12,7 @@ use crate::{
 };
 
 pub async fn list_sessions(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
@@ -47,7 +47,7 @@ pub async fn terminate_session(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(err) = require_admin(&headers, &state) {
+    if let Err(err) = require_admin(&headers, &state).await {
         return err.into_response();
     }
 
